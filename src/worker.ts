@@ -76,7 +76,7 @@ async function pollJobs() {
 setInterval(pollJobs, 5000);
 pollJobs();
 
-if (config.CRON_GENERATE) {
+if (config.CRON_GENERATE && config.CRON_GENERATE !== "off") {
   cron.schedule(config.CRON_GENERATE, () => {
     db.prepare("INSERT INTO jobs(type) VALUES('generate')").run();
     pollJobs();

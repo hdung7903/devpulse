@@ -32,11 +32,20 @@ function videoAbs(post: Post): string {
   return p;
 }
 
+// Dòng đánh dấu "admin đã chọn Chỉ blog" – để lần đăng lại (job publish) không đẩy lên mạng xã hội.
+const BLOG_ONLY = "social";
+const isBlogOnly = (postId: number) =>
+  !!db.prepare("SELECT 1 FROM publications WHERE post_id = ? AND platform = ? AND status = 'skipped'").get(postId, BLOG_ONLY);
+
 /** Đăng một post lên blog (+ các nền tảng đã bật). Idempotent: chỉ làm phần chưa 'ok'. */
 export async function publishPost(post: Post, opts: { blogOnly?: boolean } = {}): Promise<void> {
   const url = blogUrl(post);
   upsert.run({ post_id: post.id, platform: "blog", status: "ok", external_id: post.slug, url, error: null });
-  if (opts.blogOnly) return;
+  if (opts.blogOnly) {
+    upsert.run({ post_id: post.id, platform: BLOG_ONLY, status: "skipped", external_id: null, url: null, error: "Chỉ blog" });
+    return;
+  }
+  if (isBlogOnly(post.id)) return;
 
   const tags: string[] = JSON.parse(post.tags || "[]");
   const hashtags = tags.map((t) => "#" + t.replace(/[^\p{L}\p{N}_]/gu, "")).filter((t) => t.length > 1);

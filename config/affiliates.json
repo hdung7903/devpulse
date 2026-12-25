@@ -1,0 +1,45 @@
+{
+  "_note": "Thay mỗi url bằng link affiliate thật của bạn. slug dùng trong /go/<slug>. keywords: từ khóa trong bài sẽ được gắn link (chỉ lần xuất hiện đầu tiên).",
+  "links": [
+    {
+      "slug": "vultr",
+      "url": "https://example.com/REPLACE-ME-vultr?ref=devpulse",
+      "label": "Vultr – VPS từ $5/tháng, có datacenter Singapore",
+      "keywords": ["Vultr"],
+      "kind": "vps"
+    },
+    {
+      "slug": "digitalocean",
+      "url": "https://example.com/REPLACE-ME-digitalocean?ref=devpulse",
+      "label": "DigitalOcean – Droplet dễ dùng cho dev",
+      "keywords": ["DigitalOcean"],
+      "kind": "vps"
+    },
+    {
+      "slug": "hetzner",
+      "url": "https://example.com/REPLACE-ME-hetzner?ref=devpulse",
+      "label": "Hetzner – VPS cấu hình cao, giá rẻ",
+      "keywords": ["Hetzner"],
+      "kind": "vps"
+    },
+    {
+      "slug": "azdigi",
+      "url": "https://example.com/REPLACE-ME-azdigi?ref=devpulse",
+      "label": "AZDIGI – VPS/hosting tại Việt Nam",
+      "keywords": ["AZDIGI", "VPS Việt Nam"],
+      "kind": "vps"
+    },
+    {
+      "slug": "namecheap",
+      "url": "https://example.com/REPLACE-ME-namecheap?ref=devpulse",
+      "label": "Namecheap – mua tên miền",
+      "keywords": ["Namecheap", "tên miền"],
+      "kind": "domain"
+    }
+  ],
+  "vpsCta": {
+    "title": "Tự host trên VPS",
+    "text": "Muốn tự chạy công cụ này? Một VPS 1–2 GB RAM là đủ để bắt đầu. Đây là vài nhà cung cấp DevPulse đã dùng:",
+    "linkSlugs": ["vultr", "hetzner", "digitalocean", "azdigi"]
+  }
+}

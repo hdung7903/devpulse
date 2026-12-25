@@ -1,0 +1,60 @@
+# Coolify: build pack "Docker Compose", gán domain https://blog.hdung7903.id.vn cho service "web" (port 3000).
+# Biến môi trường khai báo trong Coolify UI sẽ được nội suy vào đây.
+x-env: &env
+  PUBLIC_URL: "${PUBLIC_URL:-https://blog.hdung7903.id.vn}"
+  ADMIN_TOKEN: "${ADMIN_TOKEN:-}"
+  TZ: "${TZ:-Asia/Ho_Chi_Minh}"
+  CRON_GENERATE: "${CRON_GENERATE:-0 7,17 * * *}"
+  POSTS_PER_RUN: "${POSTS_PER_RUN:-3}"
+  AUTO_APPROVE: "${AUTO_APPROVE:-false}"
+  ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY:-}"
+  CLAUDE_MODEL: "${CLAUDE_MODEL:-claude-opus-5-5}"
+  GITHUB_TOKEN: "${GITHUB_TOKEN:-}"
+  TTS_PROVIDERS: "${TTS_PROVIDERS:-piper}"
+  EDGE_VOICE: "${EDGE_VOICE:-vi-VN-NamMinhNeural}"
+  EDGE_RATE: "${EDGE_RATE:-+8%}"
+  TELEGRAM_BOT_TOKEN: "${TELEGRAM_BOT_TOKEN:-}"
+  TELEGRAM_ADMIN_CHAT_ID: "${TELEGRAM_ADMIN_CHAT_ID:-}"
+  FB_PAGE_ID: "${FB_PAGE_ID:-}"
+  FB_PAGE_TOKEN: "${FB_PAGE_TOKEN:-}"
+  YT_CLIENT_ID: "${YT_CLIENT_ID:-}"
+  YT_CLIENT_SECRET: "${YT_CLIENT_SECRET:-}"
+  YT_PRIVACY: "${YT_PRIVACY:-public}"
+  TIKTOK_CLIENT_KEY: "${TIKTOK_CLIENT_KEY:-}"
+  TIKTOK_CLIENT_SECRET: "${TIKTOK_CLIENT_SECRET:-}"
+  TIKTOK_MODE: "${TIKTOK_MODE:-inbox}"
+  TIKTOK_PRIVACY: "${TIKTOK_PRIVACY:-SELF_ONLY}"
+  SOCIAL_FB: "${SOCIAL_FB:-}"
+  SOCIAL_TIKTOK: "${SOCIAL_TIKTOK:-}"
+  SOCIAL_YT: "${SOCIAL_YT:-}"
+  DATA_DIR: /data
+
+services:
+  web:
+    build: .
+    command: ["node", "dist/web.js"]
+    restart: unless-stopped
+    environment: *env
+    volumes:
+      - devpulse-data:/data
+    expose: ["3000"]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:3000/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    mem_limit: 256m
+
+  worker:
+    build: .
+    command: ["node", "dist/worker.js"]
+    restart: unless-stopped
+    environment: *env
+    volumes:
+      - devpulse-data:/data
+    shm_size: 512m      # Chromium cần /dev/shm
+    mem_limit: 1536m
+    cpus: 4
+
+volumes:
+  devpulse-data:

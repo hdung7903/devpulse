@@ -1,0 +1,35 @@
+{
+  "name": "devpulse",
+  "version": "0.1.0",
+  "description": "DevPulse - kênh tin tức & review repo công nghệ tự động",
+  "scripts": {
+    "dev:web": "tsx watch --env-file-if-exists=.env src/web.ts",
+    "dev:worker": "tsx watch --env-file-if-exists=.env src/worker.ts",
+    "cli": "tsx --env-file-if-exists=.env src/cli.ts",
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "start:web": "node --env-file-if-exists=.env dist/web.js",
+    "start:worker": "node --env-file-if-exists=.env dist/worker.js"
+  },
+  "type": "module",
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
+    "@hono/node-server": "^2.2.0",
+    "better-sqlite3": "^13.2.0",
+    "cheerio": "^1.2.0",
+    "hono": "^5.0.5",
+    "marked": "^18.4.4",
+    "node-cron": "^4.6.2",
+    "playwright-core": "^1.66.1",
+    "rss-parser": "^3.13.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^9.6.0",
+    "@types/node": "^26.6.12",
+    "@types/node-cron": "^3.0.11",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2"
+  },
+  "private": true
+}

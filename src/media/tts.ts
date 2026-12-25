@@ -9,6 +9,8 @@ export type Segment = { text: string; start: number; end: number };
 const SAMPLE_RATE = 24000;
 const GAP = 0.25; // giây im lặng giữa các câu
 
+export class TimeoutError extends Error {}
+
 /** Chạy tiến trình không qua shell (tránh injection). Trả stdout. */
 export function run(
   cmd: string,
@@ -19,15 +21,25 @@ export function run(
     const p = spawn(cmd, args, { stdio: ["pipe", "pipe", "pipe"] });
     let out = "";
     let err = "";
-    const timer = setTimeout(() => p.kill("SIGKILL"), opts.timeoutMs ?? 120_000);
+    let settled = false;
+    const timeoutMs = opts.timeoutMs ?? 120_000;
+    // Hết giờ: reject ngay, không chờ 'close' (tiến trình con của cmd có thể còn giữ pipe → chờ mãi).
+    const timer = setTimeout(() => {
+      settled = true;
+      p.kill("SIGKILL");
+      reject(new TimeoutError(`${path.basename(cmd)} quá thời gian ${Math.round(timeoutMs / 1000)}s`));
+    }, timeoutMs);
     p.stdout.on("data", (d) => (out += d));
     p.stderr.on("data", (d) => (err += d));
     p.on("error", (e) => {
       clearTimeout(timer);
-      reject(e);
+      if (!settled) reject(e);
+      settled = true;
     });
     p.on("close", (code) => {
       clearTimeout(timer);
+      if (settled) return;
+      settled = true;
       if (code === 0) resolve(out);
       else reject(new Error(`${path.basename(cmd)} thoát với mã ${code}: ${err.trim().slice(-500)}`));
     });
@@ -103,6 +115,8 @@ async function synthWith(name: string, sentences: string[], dir: string): Promis
     try {
       await fn(sentences[i], out, tmpBase);
     } catch (e) {
+      // Treo tới timeout thì thử lại gần như chắc cũng treo: đổi provider luôn thay vì mất thêm 1 timeout nữa.
+      if (e instanceof TimeoutError) throw e;
       log.warn(`TTS ${name} lỗi câu ${i}, thử lại: ${(e as Error).message}`);
       await new Promise((r) => setTimeout(r, 1500));
       await fn(sentences[i], out, tmpBase); // lỗi lần 2 -> ném ra để đổi provider

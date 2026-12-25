@@ -67,8 +67,9 @@ body{background:transparent}
 
 // ---------- phụ đề ASS ----------
 
-function wrap(text: string, max = 30): string[] {
-  const words = text.split(/\s+/);
+export function wrap(text: string, max = 30): string[] {
+  // Từ dài hơn một dòng (tên repo, identifier…) phải tự cắt, vì WrapStyle 2 không ngắt -> tràn khỏi khung.
+  const words = text.split(/\s+/).flatMap((w) => w.match(new RegExp(`.{1,${max}}`, "gu")) ?? []);
   const lines: string[] = [];
   let cur = "";
   for (const w of words) {
@@ -81,6 +82,9 @@ function wrap(text: string, max = 30): string[] {
   return lines;
 }
 
+/** Text thường -> text ASS: bỏ {} (override block), chèn ZWSP sau "\\" để "\\n", "\\N", "\\h" không thành lệnh. */
+const assText = (s: string) => s.replace(/[{}]/g, "").replace(/\\/g, "\\\u200B");
+
 /** Chia mỗi câu thành các cụm ≤ 2 dòng, thời gian chia theo số ký tự. */
 function captionEvents(segments: Segment[]) {
   const events: { start: number; end: number; text: string }[] = [];
@@ -92,7 +96,7 @@ function captionEvents(segments: Segment[]) {
     let t = seg.start;
     for (const c of chunks) {
       const d = ((seg.end - seg.start) * c.join(" ").length) / total;
-      events.push({ start: t + PAD, end: t + d + PAD, text: c.join("\\N") });
+      events.push({ start: t + PAD, end: t + d + PAD, text: c.map(assText).join("\\N") });
       t += d;
     }
   }
@@ -107,11 +111,11 @@ const assTime = (s: number) => {
   return `${h}:${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")}.${String(cs % 100).padStart(2, "0")}`;
 };
 
-function buildAss(segments: Segment[]) {
+export function buildAss(segments: Segment[]) {
   const events = captionEvents(segments)
     .map(
       (e) =>
-        `Dialogue: 0,${assTime(e.start)},${assTime(e.end)},Cap,,0,0,0,,{\\an8\\pos(${W / 2},${SUB_Y})\\fad(80,60)}${e.text.replace(/[{}]/g, "")}`,
+        `Dialogue: 0,${assTime(e.start)},${assTime(e.end)},Cap,,0,0,0,,{\\an8\\pos(${W / 2},${SUB_Y})\\fad(80,60)}${e.text}`,
     )
     .join("\n");
   return `[Script Info]

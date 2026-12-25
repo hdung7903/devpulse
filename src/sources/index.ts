@@ -51,25 +51,42 @@ export async function githubTrending(): Promise<RawItem[]> {
   return out;
 }
 
+/** "owner/repo" nếu URL trỏ tới trang chính của một repo GitHub (bỏ qua http/www/.git/#/?query), ngược lại null. */
+export function githubRepoOf(url: string): string | null {
+  let u: URL;
+  try {
+    u = new URL(url);
+  } catch {
+    return null;
+  }
+  if (!/^https?:$/.test(u.protocol) || !/^(www\.)?github\.com$/i.test(u.hostname)) return null;
+  const parts = u.pathname.split("/").filter(Boolean);
+  if (parts.length !== 2) return null;
+  const repo = parts[1].replace(/\.git$/i, "");
+  return repo ? `${parts[0]}/${repo}` : null;
+}
+
 /** Hacker News: top stories có điểm cao. */
 export async function hackerNews(limit = 30): Promise<RawItem[]> {
-  const ids = (await (await fetch("https://hacker-news.firebaseio.com/v0/topstories.json")).json()) as number[];
+  // Có timeout: fetch treo ở đây làm treo collect -> runGenerate -> cả hàng đợi serial của worker (kể cả nút Telegram).
+  const signal = () => AbortSignal.timeout(20000);
+  const ids = (await (await fetch("https://hacker-news.firebaseio.com/v0/topstories.json", { signal: signal() })).json()) as number[];
   const stories = await Promise.all(
     ids.slice(0, limit).map(async (id) => {
-      const r = await fetch(`https://hacker-news.firebaseio.com/v0/item/${id}.json`);
+      const r = await fetch(`https://hacker-news.firebaseio.com/v0/item/${id}.json`, { signal: signal() });
       return (await r.json()) as { id: number; title: string; url?: string; score: number; descendants?: number };
     }),
   );
   return stories
     .filter((s) => s && s.url && s.score >= 100)
     .map((s) => {
-      const gh = s.url!.match(/^https:\/\/github\.com\/([^/]+\/[^/#?]+)\/?$/);
+      const gh = githubRepoOf(s.url!);
       return {
         source: "hn" as const,
         kind: gh ? ("repo" as const) : ("news" as const),
-        external_id: gh ? `gh:${gh[1].toLowerCase()}` : `url:${s.url}`,
-        url: s.url!,
-        title: gh ? gh[1] : s.title,
+        external_id: gh ? `gh:${gh.toLowerCase()}` : `url:${s.url}`,
+        url: gh ? `https://github.com/${gh}` : s.url!,
+        title: gh ?? s.title,
         summary: gh ? s.title : undefined,
         meta: { hnId: s.id, points: s.score, comments: s.descendants ?? 0, hnTitle: s.title },
       };

@@ -2,7 +2,7 @@ import cron from "node-cron";
 import { config, enabled } from "./config.js";
 import { db, getPost } from "./db.js";
 import { log } from "./log.js";
-import { runGenerate, handleAction } from "./pipeline.js";
+import { runGenerate, handleAction, recoverInterrupted } from "./pipeline.js";
 import { publishPost } from "./publishers/index.js";
 import { startBot, notify } from "./bot/telegram.js";
 import { collect } from "./sources/index.js";
@@ -47,8 +47,10 @@ async function runJob(job: Job) {
   }
 }
 
-// Job bị bỏ dở do restart -> xếp lại.
+// Job bị bỏ dở do restart -> xếp lại; post đang tạo dở thì không ai làm tiếp -> failed.
 db.prepare("UPDATE jobs SET status='queued' WHERE status='running'").run();
+const orphans = recoverInterrupted();
+if (orphans) log.warn(`${orphans} post đang tạo dở bị đánh dấu failed sau khi khởi động lại`);
 
 let polling = false;
 async function pollJobs() {

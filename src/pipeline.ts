@@ -111,6 +111,16 @@ async function processItem(item: Item): Promise<number | null> {
   }
 }
 
+/**
+ * Gọi lúc worker khởi động: post còn 'draft' là do tiến trình chết giữa lúc tạo (render/TTS),
+ * không ai xử lý tiếp nữa (item đã 'picked'). Đánh dấu failed để hiện lỗi trên /admin thay vì kẹt im lặng.
+ */
+export function recoverInterrupted(): number {
+  return db
+    .prepare("UPDATE posts SET status = 'failed', error = 'Bị gián đoạn khi đang tạo (worker khởi động lại)' WHERE status = 'draft'")
+    .run().changes;
+}
+
 export async function runGenerate(opts: { limit?: number } = {}): Promise<number[]> {
   const limit = opts.limit ?? config.POSTS_PER_RUN;
   try {

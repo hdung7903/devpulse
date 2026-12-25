@@ -41,3 +41,13 @@ test("bấm Đăng rồi Bỏ liên tiếp: post đã đăng không bị chuyể
   await assert.rejects(handleAction(id, "reject"), /đã đăng/);
   assert.equal(getPost(id)!.status, "published");
 });
+
+test("recoverInterrupted: post 'draft' mồ côi -> failed, post khác giữ nguyên", async () => {
+  const { recoverInterrupted } = await import("../src/pipeline.ts");
+  const draft = insertPost(db, { status: "draft" });
+  const review = insertPost(db, { status: "review" });
+  assert.equal(recoverInterrupted(), 1);
+  assert.equal(getPost(draft)!.status, "failed");
+  assert.match(getPost(draft)!.error!, /gián đoạn/);
+  assert.equal(getPost(review)!.status, "review");
+});

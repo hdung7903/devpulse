@@ -159,6 +159,8 @@ export async function handleAction(postId: number, action: Action): Promise<void
   const post = getPost(postId) as Post | undefined;
   if (!post) throw new Error(`Không tìm thấy post #${postId}`);
   if (action === "reject") {
+    // Bấm "Đăng" rồi "Bỏ" liên tiếp (cùng lô getUpdates, trước khi nút bị gỡ): không gỡ bài đã đăng.
+    if (post.status === "published") throw new Error(`Post #${postId} đã đăng, không thể bỏ`);
     setPostStatus(postId, "rejected");
     log.info(`Post #${postId} bị từ chối`);
     return;

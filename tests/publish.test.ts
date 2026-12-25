@@ -34,3 +34,10 @@ test("approve vẫn đăng Facebook bình thường", async () => {
   const ok = db.prepare("SELECT platform FROM publications WHERE post_id = ? AND status = 'ok'").all(id) as { platform: string }[];
   assert.deepEqual(ok.map((r) => r.platform).sort(), ["blog", "facebook", "facebook_reel"]);
 });
+
+test("bấm Đăng rồi Bỏ liên tiếp: post đã đăng không bị chuyển 'rejected'", async () => {
+  const id = postWithVideo();
+  await handleAction(id, "blog_only");
+  await assert.rejects(handleAction(id, "reject"), /đã đăng/);
+  assert.equal(getPost(id)!.status, "published");
+});

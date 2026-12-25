@@ -1,6 +1,7 @@
 import * as cheerio from "cheerio";
 import type { Item } from "../db.js";
 import { log } from "../log.js";
+import { safeFetch } from "../net/safeFetch.js";
 
 export type Enrichment = {
   readme?: string;
@@ -55,9 +56,10 @@ async function enrichRepo(item: Item): Promise<Enrichment> {
 }
 
 async function enrichNews(item: Item): Promise<Enrichment> {
-  const res = await fetch(item.url, { headers: { "user-agent": UA }, signal: AbortSignal.timeout(20000) });
-  if (!res.ok) return {};
-  const $ = cheerio.load(await res.text());
+  // URL do bên ngoài cung cấp (HN/RSS) -> safeFetch chặn IP nội bộ; cắt ở 2MB để cheerio không bị DoS.
+  const res = await safeFetch(item.url, { maxBytes: 2_000_000, truncate: true, accept: "text/html,*/*;q=0.5" });
+  if (res.status < 200 || res.status >= 300 || !/html|xml/i.test(res.contentType)) return {};
+  const $ = cheerio.load(res.body.toString("utf8"));
   const og = $('meta[property="og:image"]').attr("content") || $('meta[name="twitter:image"]').attr("content");
   $("script,style,nav,header,footer,aside,form,noscript").remove();
   const root = $("article").first().length ? $("article").first() : $("body");
@@ -68,7 +70,7 @@ async function enrichNews(item: Item): Promise<Enrichment> {
     .filter((t) => t.length > 40)
     .join("\n\n");
   return {
-    ogImage: og ? new URL(og, item.url).toString() : undefined,
+    ogImage: og ? new URL(og, res.url).toString() : undefined,
     articleText: text.slice(0, 8000) || undefined,
   };
 }

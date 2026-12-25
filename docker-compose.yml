@@ -1,5 +1,6 @@
 # Coolify: build pack "Docker Compose", gán domain https://blog.hdung7903.id.vn cho service "web" (port 3000).
 # Biến môi trường khai báo trong Coolify UI sẽ được nội suy vào đây.
+# worker cần đủ biến; web (mặt tiền internet) chỉ nhận biến nó dùng -> lộ web không lộ token đăng bài/Claude.
 x-env: &env
   PUBLIC_URL: "${PUBLIC_URL:-https://blog.hdung7903.id.vn}"
   ADMIN_TOKEN: "${ADMIN_TOKEN:-}"
@@ -29,12 +30,29 @@ x-env: &env
   SOCIAL_YT: "${SOCIAL_YT:-}"
   DATA_DIR: /data
 
+x-web-env: &web-env
+  PUBLIC_URL: "${PUBLIC_URL:-https://blog.hdung7903.id.vn}"
+  ADMIN_TOKEN: "${ADMIN_TOKEN:-}"
+  TZ: "${TZ:-Asia/Ho_Chi_Minh}"
+  YT_CLIENT_ID: "${YT_CLIENT_ID:-}"
+  YT_CLIENT_SECRET: "${YT_CLIENT_SECRET:-}"
+  TIKTOK_CLIENT_KEY: "${TIKTOK_CLIENT_KEY:-}"
+  TIKTOK_CLIENT_SECRET: "${TIKTOK_CLIENT_SECRET:-}"
+  SOCIAL_FB: "${SOCIAL_FB:-}"
+  SOCIAL_TIKTOK: "${SOCIAL_TIKTOK:-}"
+  SOCIAL_YT: "${SOCIAL_YT:-}"
+  DATA_DIR: /data
+
+x-hardening: &hardening
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+
 services:
   web:
     build: .
     command: ["node", "dist/web.js"]
     restart: unless-stopped
-    environment: *env
+    environment: *web-env
     volumes:
       - devpulse-data:/data
     expose: ["3000"]
@@ -43,7 +61,10 @@ services:
       interval: 30s
       timeout: 5s
       retries: 3
+    <<: *hardening
     mem_limit: 256m
+    cpus: 1
+    pids_limit: 100
 
   worker:
     build: .
@@ -52,9 +73,11 @@ services:
     environment: *env
     volumes:
       - devpulse-data:/data
+    <<: *hardening
     shm_size: 512m      # Chromium cần /dev/shm
     mem_limit: 1536m
     cpus: 4
+    pids_limit: 400
 
 volumes:
   devpulse-data:

@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { serveStatic } from "@hono/node-server/serve-static";
+import { isAdminRequest } from "./auth.js";
 import { config } from "../config.js";
 import { db, type Post } from "../db.js";
 import { applyAffiliate, resolveLink } from "../affiliate.js";
@@ -15,6 +16,12 @@ app.use("*", async (c, next) => {
   await next();
   c.header("X-Content-Type-Options", "nosniff");
   c.header("Referrer-Policy", "strict-origin-when-cross-origin");
+  // Blog không dùng JS; JSON-LD là script dữ liệu nên không bị ảnh hưởng.
+  c.header(
+    "Content-Security-Policy",
+    "default-src 'self'; img-src 'self' data:; media-src 'self'; style-src 'self' 'unsafe-inline'; " +
+      "script-src 'none'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
+  );
 });
 
 app.get("/", (c) => {
@@ -90,6 +97,15 @@ app.get("/go/:slug", (c) => {
   return c.redirect(url, 302);
 });
 
+// Chỉ phục vụ media của bài đã đăng; bài review/rejected/failed chỉ admin xem được.
+app.use("/media/*", async (c, next) => {
+  const m = c.req.path.match(/^\/media\/posts\/(\d+)\//);
+  if (!m) return c.text("Not found", 404);
+  const row = db.prepare("SELECT status FROM posts WHERE id = ?").get(Number(m[1])) as { status: string } | undefined;
+  if (!row || (row.status !== "published" && !isAdminRequest(c))) return c.text("Not found", 404);
+  await next();
+  if (row.status !== "published") c.res.headers.set("Cache-Control", "private, no-store");
+});
 app.use(
   "/media/*",
   serveStatic({

@@ -1,35 +1,17 @@
 import { Hono, type Context, type Next } from "hono";
-import { getCookie, setCookie } from "hono/cookie";
-import { timingSafeEqual } from "node:crypto";
 import { config } from "../config.js";
-import { db, enqueueJob } from "../db.js";
+import { db, enqueueJob, canRepublish } from "../db.js";
 import { esc } from "./views.js";
+import { isAdminRequest, setAdminCookie, tokenOk } from "./auth.js";
 
 export const admin = new Hono();
 
-const COOKIE = "dp_admin";
-
-function tokenOk(t: string | undefined) {
-  if (!config.ADMIN_TOKEN || !t) return false;
-  const a = Buffer.from(t);
-  const b = Buffer.from(config.ADMIN_TOKEN);
-  return a.length === b.length && timingSafeEqual(a, b);
-}
-
 async function auth(c: Context, next: Next) {
   if (!config.ADMIN_TOKEN) return c.text("Admin bị tắt (chưa đặt ADMIN_TOKEN)", 403);
-  const bearer = c.req.header("authorization")?.replace(/^Bearer\s+/i, "");
-  const q = c.req.query("token");
-  if (tokenOk(bearer) || tokenOk(getCookie(c, COOKIE))) return next();
-  if (tokenOk(q)) {
-    // Đăng nhập bằng ?token= một lần → lưu cookie rồi bỏ token khỏi URL
-    setCookie(c, COOKIE, q!, {
-      httpOnly: true,
-      sameSite: "Strict",
-      secure: config.PUBLIC_URL.startsWith("https"),
-      path: "/admin",
-      maxAge: 30 * 24 * 3600,
-    });
+  if (isAdminRequest(c)) return next();
+  if (tokenOk(c.req.query("token"))) {
+    // Đăng nhập bằng ?token= một lần → lưu cookie phiên rồi bỏ token khỏi URL
+    setAdminCookie(c);
     return c.redirect(c.req.path, 302);
   }
   return c.text("Forbidden", 403);
@@ -109,7 +91,7 @@ th{background:#161b22}button{background:#2563eb;color:#fff;border:0;border-radiu
             btn("jobs/action", { postId: Number(r.id), action: "blog_only" }, "Chỉ blog") +
             btn("jobs/action", { postId: Number(r.id), action: "reject" }, "Bỏ")
           : "",
-        r.status === "published" || r.status === "failed" || r.status === "approved"
+        canRepublish(Number(r.id))
           ? btn("jobs/publish", { postId: Number(r.id) }, "Đăng lại phần lỗi")
           : "",
       ].join(""),
@@ -137,6 +119,7 @@ admin.post("/jobs/generate", (c) => done(c, enqueueJob("generate", {})));
 admin.post("/jobs/publish", async (c) => {
   const { id } = await postIdOf(c);
   if (!id) return c.text("postId không hợp lệ", 400);
+  if (!canRepublish(id)) return c.text("Bài chưa được duyệt, không thể đăng lại", 400);
   return done(c, enqueueJob("publish", { postId: id }));
 });
 

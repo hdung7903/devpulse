@@ -83,6 +83,25 @@ CREATE TABLE IF NOT EXISTS kv (
 );
 `);
 
+// Migration nhẹ: cột mới cho DB đã tồn tại.
+function addColumn(table: string, col: string, ddl: string) {
+  const cols = db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
+  if (!cols.some((c) => c.name === col)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${ddl}`);
+}
+addColumn("jobs", "attempts", "attempts INTEGER NOT NULL DEFAULT 0");
+
+/**
+ * Chỉ bài đã được duyệt mới được "đăng lại": đang approved/published, hoặc failed ở bước đăng
+ * (đã có dòng publications). Bài hỏng lúc tạo (chưa ai duyệt) không được đăng thẳng.
+ */
+export function canRepublish(postId: number): boolean {
+  const p = db.prepare("SELECT status FROM posts WHERE id = ?").get(postId) as { status: string } | undefined;
+  if (!p) return false;
+  if (p.status === "approved" || p.status === "published") return true;
+  if (p.status !== "failed") return false;
+  return !!db.prepare("SELECT 1 FROM publications WHERE post_id = ? LIMIT 1").get(postId);
+}
+
 export function kvGet<T>(key: string): T | undefined {
   const row = db.prepare("SELECT value FROM kv WHERE key = ?").get(key) as { value: string } | undefined;
   return row ? (JSON.parse(row.value) as T) : undefined;

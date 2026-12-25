@@ -38,7 +38,8 @@ const keyboard = (id: number) => ({
 function reviewCaption(post: Post) {
   const tags: string[] = JSON.parse(post.tags || "[]");
   const head = `<b>#${post.id} · ${esc(clip(post.title, 200))}</b>\n`;
-  const tail = `\n\n${esc(tags.map((t) => "#" + t.replace(/\s+/g, "")).join(" "))}\n🔗 ${esc(post.source_url)}`;
+  const tagLine = clip(tags.map((t) => "#" + t.replace(/\s+/g, "")).join(" "), 200);
+  const tail = `\n\n${esc(tagLine)}\n🔗 ${esc(clip(post.source_url, 200))}`;
   // Giới hạn caption 1024 ký tự (sau khi parse HTML) – chừa dư cho entity
   return head + esc(clip(post.excerpt, Math.max(100, 1000 - head.length - tail.length))) + tail;
 }
@@ -71,11 +72,43 @@ export async function sendForReview(post: Post): Promise<void> {
     fd.set("parse_mode", "HTML");
     fd.set("reply_markup", reply_markup);
     fd.set("photo", new Blob([fs.readFileSync(cover)]), path.basename(cover));
-    msg = await call("sendPhoto", fd);
-  } else {
+    msg = await call("sendPhoto", fd).catch(() => null);
+  }
+  if (!msg) {
     msg = await call("sendMessage", { chat_id, text: caption, parse_mode: "HTML", reply_markup: keyboard(post.id) });
   }
   db.prepare("UPDATE posts SET tg_message_id = ? WHERE id = ?").run(msg.message_id, post.id);
+  // Người duyệt cần thấy đúng thứ sẽ lên mạng xã hội và các link trong bài (README/bài gốc có thể chứa prompt injection).
+  await call("sendMessage", {
+    chat_id,
+    text: reviewDetails(post),
+    parse_mode: "HTML",
+    reply_parameters: { message_id: msg.message_id },
+    link_preview_options: { is_disabled: true },
+  }).catch((e) => log.warn(`Telegram gửi chi tiết duyệt lỗi: ${(e as Error).message}`));
+}
+
+/** Liệt kê domain của mọi link http(s) trong bài (trừ link affiliate nội bộ). */
+export function linkDomains(md: string): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const m of md.matchAll(/https?:\/\/[^\s)\]>"']+/gi)) {
+    try {
+      const h = new URL(m[0]).hostname.replace(/^www\./, "");
+      out.set(h, (out.get(h) ?? 0) + 1);
+    } catch {
+      /* bỏ qua */
+    }
+  }
+  return out;
+}
+
+function reviewDetails(post: Post) {
+  const domains = [...linkDomains(post.body_md)].map(([h, n]) => `${h}${n > 1 ? ` ×${n}` : ""}`);
+  const text =
+    `<b>Caption mạng xã hội #${post.id}:</b>\n${esc(clip(post.social_caption, 1500))}\n\n` +
+    `<b>Link trong bài:</b> ${domains.length ? esc(domains.join(", ")) : "không có"}\n` +
+    `<b>Độ dài bài:</b> ${post.body_md.length} ký tự`;
+  return clip(text, 4000);
 }
 
 export async function notify(text: string): Promise<void> {
@@ -86,6 +119,9 @@ export async function notify(text: string): Promise<void> {
     log.warn(`Telegram notify lỗi: ${(e as Error).message}`);
   }
 }
+
+/** Bài đang được xử lý, chặn bấm nút lặp (ví dụ "Đăng" rồi "Bỏ" trong cùng lô update). */
+const inflight = new Set<number>();
 
 const ACTIONS: Record<string, Action> = { a: "approve", b: "blog_only", r: "reject" };
 const LABEL: Record<Action, string> = { approve: "✅ Đã đăng tất cả", blog_only: "📝 Đã đăng blog", reject: "❌ Đã bỏ" };
@@ -119,6 +155,10 @@ async function handleUpdate(u: any, onAction: (postId: number, action: Action) =
     const action = ACTIONS[k];
     const id = Number(idStr);
     if (!action || !id) return;
+    if (inflight.has(id)) {
+      await call("answerCallbackQuery", { callback_query_id: cb.id, text: "Bài này đang được xử lý" }).catch(() => {});
+      return;
+    }
     await call("answerCallbackQuery", { callback_query_id: cb.id, text: "Đang xử lý…" }).catch(() => {});
     // bỏ nút ngay để tránh bấm 2 lần
     if (cb.message) {
@@ -128,19 +168,26 @@ async function handleUpdate(u: any, onAction: (postId: number, action: Action) =
         reply_markup: { inline_keyboard: [] },
       }).catch(() => {});
     }
-    try {
-      await onAction(id, action);
-      await updateResult(cb, LABEL[action]);
-    } catch (e) {
-      await updateResult(cb, `⚠️ Lỗi: ${(e as Error).message}`);
-      if (cb.message) {
-        await call("editMessageReplyMarkup", {
-          chat_id: cb.message.chat.id,
-          message_id: cb.message.message_id,
-          reply_markup: keyboard(id),
-        }).catch(() => {});
+    // Không await: việc đăng có thể phải chờ job nặng (render) trong worker, vòng polling phải tiếp tục
+    // để trả lời các nút khác và lệnh /status, /run.
+    inflight.add(id);
+    void (async () => {
+      try {
+        await onAction(id, action);
+        await updateResult(cb, LABEL[action]);
+      } catch (e) {
+        await updateResult(cb, `⚠️ Lỗi: ${(e as Error).message}`);
+        if (cb.message) {
+          await call("editMessageReplyMarkup", {
+            chat_id: cb.message.chat.id,
+            message_id: cb.message.message_id,
+            reply_markup: keyboard(id),
+          }).catch(() => {});
+        }
+      } finally {
+        inflight.delete(id);
       }
-    }
+    })();
     return;
   }
 

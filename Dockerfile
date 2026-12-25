@@ -4,7 +4,7 @@ ENV DEBIAN_FRONTEND=noninteractive TZ=Asia/Ho_Chi_Minh
 RUN apt-get update && apt-get install -y --no-install-recommends \
       ffmpeg python3 python3-venv fonts-noto-core fonts-noto-color-emoji ca-certificates curl tzdata \
     && rm -rf /var/lib/apt/lists/*
-RUN python3 -m venv /opt/tts && /opt/tts/bin/pip install --no-cache-dir edge-tts piper-tts
+RUN python3 -m venv /opt/tts && /opt/tts/bin/pip install --no-cache-dir edge-tts==7.4.2 piper-tts==1.9.2
 ENV PYTHON_BIN=/opt/tts/bin/python
 WORKDIR /app
 
@@ -27,6 +27,10 @@ COPY config ./config
 COPY assets ./assets
 ENV NODE_ENV=production DATA_DIR=/data PORT=3000 \
     PIPER_MODEL=/app/assets/piper/vi_VN-vais1000-medium.onnx
+# Chạy bằng user thường (có sẵn trong image Playwright, uid 1001). Volume mới sẽ kế thừa quyền của /data.
+RUN mkdir -p /data && chown -R pwuser:pwuser /data
+USER pwuser
+ENV HOME=/home/pwuser
 VOLUME /data
 EXPOSE 3000
 CMD ["node", "dist/web.js"]

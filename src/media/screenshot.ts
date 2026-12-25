@@ -3,6 +3,7 @@ import path from "node:path";
 import { log } from "../log.js";
 import { esc, fontCss, FONT_STACK, renderHtml, withBrowser } from "./browser.js";
 import { run } from "./tts.js";
+import { safeFetch } from "../net/safeFetch.js";
 
 const MAX_H = 4000;
 const UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36";
@@ -62,16 +63,35 @@ async function captureRepo(url: string, outPath: string): Promise<string> {
   });
 }
 
+/** Nhận diện định dạng ảnh bằng magic bytes -> demuxer ffmpeg tương ứng (không để ffmpeg tự dò). */
+function imageDemuxer(buf: Buffer): string | null {
+  if (buf.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return "png_pipe";
+  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return "jpeg_pipe";
+  if (buf.toString("latin1", 0, 4) === "RIFF" && buf.toString("latin1", 8, 12) === "WEBP") return "webp_pipe";
+  if (buf.toString("latin1", 0, 4) === "GIF8") return "gif";
+  return null;
+}
+
 async function downloadImage(url: string, outPath: string): Promise<string> {
-  const res = await fetch(url, { headers: { "user-agent": UA }, signal: AbortSignal.timeout(20_000) });
-  if (!res.ok) throw new Error(`og:image HTTP ${res.status}`);
-  const buf = Buffer.from(await res.arrayBuffer());
+  // og:image do trang bên ngoài khai báo -> safeFetch (chặn IP nội bộ, tối đa 10MB).
+  const res = await safeFetch(url, { maxBytes: 10_000_000, accept: "image/*" });
+  if (res.status < 200 || res.status >= 300) throw new Error(`og:image HTTP ${res.status}`);
+  const buf = res.body;
   if (buf.length < 2000) throw new Error("og:image quá nhỏ");
+  const demuxer = imageDemuxer(buf);
+  if (!demuxer) throw new Error("og:image không phải PNG/JPEG/WebP/GIF");
   const tmp = `${outPath}.src`;
   await fs.writeFile(tmp, buf);
-  // Chuyển mọi định dạng (webp/jpg/avif…) sang PNG, giới hạn chiều rộng 1600.
-  await run("ffmpeg", ["-y", "-v", "error", "-i", tmp, "-frames:v", "1", "-vf", "scale='min(1600,iw)':-2", outPath]);
-  await fs.rm(tmp, { force: true });
+  try {
+    const [w] = (await run("ffprobe", ["-v", "error", "-protocol_whitelist", "file", "-f", demuxer, "-select_streams", "v:0",
+      "-show_entries", "stream=width", "-of", "csv=p=0", tmp])).trim().split(/\s+/).map(Number);
+    if (!w || w < 400) throw new Error(`og:image quá nhỏ (rộng ${w || "?"}px)`);
+    // Chuyển sang PNG, giới hạn chiều rộng 1600.
+    await run("ffmpeg", ["-y", "-v", "error", "-protocol_whitelist", "file", "-f", demuxer, "-i", tmp,
+      "-frames:v", "1", "-vf", "scale='min(1600,iw)':-2", outPath]);
+  } finally {
+    await fs.rm(tmp, { force: true });
+  }
   return outPath;
 }
 

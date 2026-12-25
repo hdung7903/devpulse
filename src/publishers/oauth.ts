@@ -3,6 +3,7 @@ import crypto from "node:crypto";
 import { config, enabled } from "../config.js";
 import { kvGet, kvSet } from "../db.js";
 import { saveTikTokTokens } from "./tiktok.js";
+import { isAdminRequest, tokenOk } from "../web/auth.js";
 
 export const oauthRoutes = new Hono();
 
@@ -11,12 +12,6 @@ const page = (title: string, msg: string) =>
 <body style="font-family:system-ui;max-width:520px;margin:15vh auto;text-align:center">
 <h1>${title}</h1><p>${msg}</p></body>`;
 
-function checkAdmin(token: string | undefined) {
-  if (!config.ADMIN_TOKEN) return false;
-  const a = Buffer.from(token ?? "");
-  const b = Buffer.from(config.ADMIN_TOKEN);
-  return a.length === b.length && crypto.timingSafeEqual(a, b);
-}
 
 type State = { value: string; verifier?: string; exp: number };
 
@@ -28,9 +23,9 @@ function newState(key: string, verifier?: string) {
 
 function takeState(key: string, value: string | undefined): State | null {
   const s = kvGet<State>(key);
-  kvSet(key, null);
-  if (!s || !value || s.value !== value || s.exp < Date.now()) return null;
-  return s;
+  if (!s || !value || s.value !== value) return null; // state sai: KHÔNG xoá, tránh bị người khác huỷ phiên kết nối
+  kvSet(key, null); // dùng một lần
+  return s.exp < Date.now() ? null : s;
 }
 
 const escape = (s: string) => s.replace(/[<>&"]/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -39,7 +34,7 @@ const escape = (s: string) => s.replace(/[<>&"]/g, (c) => `&#${c.charCodeAt(0)};
 const ytRedirect = () => `${config.PUBLIC_URL}/auth/youtube/callback`;
 
 oauthRoutes.get("/youtube", (c) => {
-  if (!checkAdmin(c.req.query("token"))) return c.text("Forbidden", 403);
+  if (!isAdminRequest(c) && !tokenOk(c.req.query("token"))) return c.text("Forbidden", 403);
   if (!enabled.youtube) return c.html(page("YouTube chưa cấu hình", "Thiếu YT_CLIENT_ID / YT_CLIENT_SECRET."), 400);
   const url = new URL("https://accounts.google.com/o/oauth2/v2/auth");
   url.search = new URLSearchParams({
@@ -84,7 +79,7 @@ oauthRoutes.get("/youtube/callback", async (c) => {
 const ttRedirect = () => `${config.PUBLIC_URL}/auth/tiktok/callback`;
 
 oauthRoutes.get("/tiktok", (c) => {
-  if (!checkAdmin(c.req.query("token"))) return c.text("Forbidden", 403);
+  if (!isAdminRequest(c) && !tokenOk(c.req.query("token"))) return c.text("Forbidden", 403);
   if (!enabled.tiktok) return c.html(page("TikTok chưa cấu hình", "Thiếu TIKTOK_CLIENT_KEY / TIKTOK_CLIENT_SECRET."), 400);
   const verifier = crypto.randomBytes(48).toString("base64url");
   const challenge = crypto.createHash("sha256").update(verifier).digest("base64url");

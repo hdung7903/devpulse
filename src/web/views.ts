@@ -22,7 +22,8 @@ export const parseTags = (t: string): string[] => {
   }
 };
 
-const SAFE_HREF = /^(https?:|mailto:|\/|#)/i;
+const SAFE_HREF = /^(https?:|mailto:|\/(?!\/)|#)/i; // chặn cả "//evil.com"
+export const safeHref = (u: string) => (SAFE_HREF.test(u.trim()) ? u : "#");
 
 /** Markdown → HTML: không cho HTML thô, chặn href nguy hiểm (javascript:, data:...). */
 const md = new Marked({
@@ -40,7 +41,11 @@ const md = new Marked({
   },
 });
 
-export const renderMarkdown = (src: string) => md.parse(src, { async: false }) as string;
+/** Link ngoài (có thể do README/bài gốc chèn vào) không được "bảo chứng" SEO; link affiliate gắn sponsored. */
+export const renderMarkdown = (src: string) =>
+  (md.parse(src, { async: false }) as string)
+    .replace(/<a href="(https?:)/gi, '<a rel="nofollow ugc noopener noreferrer" target="_blank" href="$1')
+    .replace(/<a href="\/go\//g, '<a rel="sponsored nofollow" href="/go/');
 
 const fmtDate = (s: string | null) => {
   if (!s) return "";
@@ -205,7 +210,7 @@ export function postPage(p: Post, html: string) {
 ${cover ? `<img class="cover" src="${esc(cover)}" alt="${esc(p.title)}">` : ""}
 ${video ? `<video controls preload="metadata" playsinline ${cover ? `poster="${esc(cover)}"` : ""} src="${esc(video)}"></video>` : ""}
 <div class="content">${html}</div>
-<div class="source">Nguồn: <a href="${esc(p.source_url)}" rel="noopener nofollow" target="_blank">${esc(p.source_url)}</a></div>
+<div class="source">Nguồn: <a href="${esc(safeHref(p.source_url))}" rel="noopener nofollow" target="_blank">${esc(p.source_url)}</a></div>
 <div class="note">Bài viết có thể chứa link affiliate – DevPulse nhận hoa hồng mà bạn không tốn thêm chi phí.<br>
 Nội dung được hỗ trợ bởi AI và biên tập bởi DevPulse.</div>
 </article>`;

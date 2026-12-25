@@ -28,6 +28,7 @@ x-env: &env
   SOCIAL_FB: "${SOCIAL_FB:-}"
   SOCIAL_TIKTOK: "${SOCIAL_TIKTOK:-}"
   SOCIAL_YT: "${SOCIAL_YT:-}"
+  CONTACT_EMAIL: "${CONTACT_EMAIL:-}"
   DATA_DIR: /data
 
 x-web-env: &web-env
@@ -41,6 +42,7 @@ x-web-env: &web-env
   SOCIAL_FB: "${SOCIAL_FB:-}"
   SOCIAL_TIKTOK: "${SOCIAL_TIKTOK:-}"
   SOCIAL_YT: "${SOCIAL_YT:-}"
+  CONTACT_EMAIL: "${CONTACT_EMAIL:-}"
   DATA_DIR: /data
 
 x-hardening: &hardening

@@ -77,6 +77,7 @@ main{padding:26px 0 40px}
 .chip{display:inline-block;background:var(--chip);color:var(--accent);border-radius:999px;padding:1px 10px;font-size:12px}
 .kind{font-weight:700;text-transform:uppercase;font-size:11px;letter-spacing:.04em}
 article h1{font-size:30px;line-height:1.25;margin:6px 0 10px}
+article.static h2{margin-top:28px}article.static li{margin:6px 0}article.static hr{margin:36px 0;border:0;border-top:1px solid var(--border)}
 article .cover{width:100%;max-height:420px;object-fit:cover;object-position:top;border-radius:12px;border:1px solid var(--border);margin:14px 0}
 article video{width:100%;max-width:380px;aspect-ratio:9/16;object-fit:cover;object-position:top;display:block;margin:14px auto;border-radius:12px;background:#000}
 .content{font-size:17px}.content img{max-width:100%}
@@ -135,7 +136,7 @@ ${meta.jsonLd ? `<script type="application/ld+json">${JSON.stringify(meta.jsonLd
 </div></header>
 <main><div class="wrap">${body}</div></main>
 <footer class="site"><div class="wrap">
-<div>© ${new Date().getFullYear()} DevPulse · <a href="/feed.xml">RSS</a></div>
+<div>© ${new Date().getFullYear()} DevPulse · <a href="/about">Giới thiệu</a><a href="/privacy">Quyền riêng tư</a><a href="/terms">Điều khoản</a><a href="/feed.xml">RSS</a></div>
 <div>${social.map(([n, v]) => `<a href="${esc(v)}" rel="noopener" target="_blank">${n}</a>`).join("")}</div>
 </div></footer>
 </body></html>`;
@@ -176,6 +177,7 @@ export function listPage(
       title,
       description: "Điểm tin công nghệ, review repo GitHub đang hot và hướng dẫn tự host bằng tiếng Việt, cập nhật mỗi ngày.",
       path: q(o.page),
+      image: "/brand/og-default-1200x630.png",
       noindex: o.page > 1,
     },
     body,
@@ -255,6 +257,7 @@ ${items}
 export function sitemap(posts: Pick<Post, "slug" | "published_at" | "created_at">[]) {
   const urls = [
     `<url><loc>${xmlEsc(config.PUBLIC_URL)}/</loc><changefreq>daily</changefreq></url>`,
+    ...["/about", "/privacy", "/terms"].map((p) => `<url><loc>${xmlEsc(abs(p))}</loc></url>`),
     ...posts.map(
       (p) =>
         `<url><loc>${xmlEsc(abs(`/p/${p.slug}`))}</loc><lastmod>${isoDate(p.published_at ?? p.created_at)}</lastmod></url>`,

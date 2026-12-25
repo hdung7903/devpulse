@@ -1,3 +1,4 @@
+import path from "node:path";
 import { Hono } from "hono";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { isAdminRequest } from "./auth.js";
@@ -6,6 +7,7 @@ import { db, type Post } from "../db.js";
 import { applyAffiliate, resolveLink } from "../affiliate.js";
 import { oauthRoutes } from "../publishers/index.js";
 import { admin } from "./admin.js";
+import { aboutPage, privacyPage, termsPage } from "./pages.js";
 import { listPage, postPage, renderMarkdown, rssFeed, sitemap, esc, layout } from "./views.js";
 
 export const app = new Hono();
@@ -75,6 +77,18 @@ app.get("/sitemap.xml", (c) => {
   c.header("Content-Type", "application/xml; charset=utf-8");
   return c.body(sitemap(posts));
 });
+
+app.use(
+  "/brand/*",
+  serveStatic({
+    root: path.resolve("assets/brand"),
+    rewriteRequestPath: (p) => p.replace(/^\/brand/, ""),
+    onFound: (_p, c) => c.header("Cache-Control", "public, max-age=86400"),
+  }),
+);
+app.get("/about", (c) => c.html(aboutPage()));
+app.get("/privacy", (c) => c.html(privacyPage()));
+app.get("/terms", (c) => c.html(termsPage()));
 
 app.get("/robots.txt", (c) =>
   c.text(`User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /go/\nDisallow: /auth/\n\nSitemap: ${config.PUBLIC_URL}/sitemap.xml\n`),

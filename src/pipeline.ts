@@ -92,7 +92,13 @@ async function processItem(item: Item): Promise<number | null> {
     if (config.AUTO_APPROVE) {
       await handleAction(postId, "approve");
     } else if (enabled.telegram) {
-      await sendForReview(getPost(postId)!);
+      // Video đã xong: lỗi gửi Telegram không được biến post thành 'failed' – vẫn duyệt được ở /admin.
+      try {
+        await sendForReview(getPost(postId)!);
+      } catch (e) {
+        log.warn(`Gửi duyệt Telegram post #${postId} lỗi: ${(e as Error).message}`);
+        await safeNotify(`⚠️ Post #${postId} "${draft.title}" sẵn sàng duyệt nhưng gửi Telegram lỗi – duyệt tại /admin`);
+      }
     }
     return postId;
   } catch (e) {

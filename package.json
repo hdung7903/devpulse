@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit",
     "start:web": "node --env-file-if-exists=.env dist/web.js",
     "start:worker": "node --env-file-if-exists=.env dist/worker.js",
-    "test": "tsx --test tests/*.test.ts"
+    "test": "tsx --test --experimental-test-module-mocks tests/*.test.ts"
   },
   "type": "module",
   "dependencies": {

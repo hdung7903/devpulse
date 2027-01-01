@@ -16,17 +16,17 @@ Chi tiết module: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 ## Chạy local
 
 ```bash
-npm install
+pnpm install
 npx playwright install chromium     # trình duyệt để chụp ảnh và dựng khung video
 bash scripts/fetch-piper.sh         # giọng Piper tiếng Việt (tự host)
 python3 -m venv .venv && .venv/bin/pip install edge-tts piper-tts
 cp .env.example .env                # điền khoá; thêm PYTHON_BIN=.venv/bin/python, PORT=4300, PUBLIC_URL=http://localhost:4300
 
-npm run cli -- generate 1           # tạo thử 1 bài + video (không có ANTHROPIC_API_KEY thì dùng template)
-npm run cli -- list
-npm run cli -- blog <id>            # chỉ đăng lên blog
-npm run dev:web                     # mở http://localhost:4300
-npm run dev:worker                  # cron + bot Telegram
+pnpm run cli -- generate 1           # tạo thử 1 bài + video (không có ANTHROPIC_API_KEY thì dùng template)
+pnpm run cli -- list
+pnpm run cli -- blog <id>            # chỉ đăng lên blog
+pnpm run dev:web                     # mở http://localhost:4300
+pnpm run dev:worker                  # cron + bot Telegram
 ```
 
 ## Giọng đọc (TTS)

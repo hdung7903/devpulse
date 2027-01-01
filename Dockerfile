@@ -11,11 +11,12 @@ WORKDIR /app
 FROM base AS build
 # better-sqlite3 cần biên dịch native cho Node của image
 RUN apt-get update && apt-get install -y --no-install-recommends build-essential && rm -rf /var/lib/apt/lists/*
-COPY package*.json ./
-RUN npm ci
+RUN npm install -g pnpm@12.31.0
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+RUN pnpm install --frozen-lockfile
 COPY tsconfig.json ./
 COPY src ./src
-RUN npm run build && npm prune --omit=dev
+RUN pnpm run build && pnpm prune --prod
 
 FROM base
 COPY scripts ./scripts
